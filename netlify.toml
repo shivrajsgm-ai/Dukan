@@ -1,0 +1,5 @@
+[build]
+  # Install dependencies first if they are missing (e.g. CLI deploys from a
+  # clean checkout); regular Netlify builds already have them and skip this.
+  command = "([ -x node_modules/.bin/vite ] || npm ci --no-audit --no-fund) && npm run build"
+  publish = "dist"
