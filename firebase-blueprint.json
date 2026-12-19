@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered customer, shopkeeper, or super administrator profile",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["customer", "shopkeeper", "super_admin"] },
+        "shopId": { "type": "string" },
+        "consentAiMemory": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "suspended"] }
+      },
+      "required": ["name", "email", "role", "status"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Registered local Nepalese business with non-guessable QR tokens",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string", "maxLength": 80 },
+        "publicQrToken": { "type": "string", "maxLength": 64 },
+        "feedbackQrToken": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string" },
+        "city": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "suspended"] }
+      },
+      "required": ["ownerId", "name", "publicQrToken", "status"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Shop inventory item",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "sku": { "type": "string", "maxLength": 24 },
+        "priceNpr": { "type": "number", "minimum": 1 },
+        "stock": { "type": "number", "minimum": 0 },
+        "available": { "type": "boolean" }
+      },
+      "required": ["shopId", "name", "priceNpr", "stock"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order linked to verified payment settlement",
+      "type": "object",
+      "properties": {
+        "trackingId": { "type": "string", "maxLength": 32 },
+        "shopId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "totalNpr": { "type": "number", "minimum": 0 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "processing", "ready_for_delivery", "shipped", "delivered", "cancelled"]
+        },
+        "paymentMethod": { "type": "string", "enum": ["esewa", "khalti", "cod"] },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "pending", "paid", "failed", "cancelled", "refund_required", "refunded"]
+        }
+      },
+      "required": ["trackingId", "shopId", "customerId", "totalNpr", "status", "paymentMethod", "paymentStatus"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Server-verified eSewa ePay v2 and Khalti ePayment v2 audit record",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "shopId": { "type": "string" },
+        "gateway": { "type": "string", "enum": ["esewa", "khalti", "cod"] },
+        "mode": { "type": "string", "enum": ["live", "sandbox"] },
+        "amountNpr": { "type": "number", "minimum": 0 },
+        "amountPaisa": { "type": "number", "minimum": 0 },
+        "transactionUuid": { "type": "string" },
+        "pidx": { "type": "string" },
+        "signatureVerified": { "type": "boolean" },
+        "serverVerified": { "type": "boolean" },
+        "status": { "type": "string" }
+      },
+      "required": ["orderId", "shopId", "gateway", "amountNpr", "status"]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "Customer feedback categorized by AI",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "rating": { "type": "number", "minimum": 1, "maximum": 5 },
+        "message": { "type": "string", "maxLength": 600 },
+        "aiCategory": { "type": "string" }
+      },
+      "required": ["shopId", "rating", "message"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/shops/{shopId}": { "schema": "Shop", "description": "Local businesses" },
+    "/shops/{shopId}/products/{productId}": { "schema": "Product", "description": "Shop inventory" },
+    "/orders/{orderId}": { "schema": "Order", "description": "Customer orders" },
+    "/paymentTransactions/{txId}": { "schema": "PaymentTransaction", "description": "Server-verified payment records" },
+    "/feedback/{feedbackId}": { "schema": "Feedback", "description": "Customer feedback" }
+  }
+}

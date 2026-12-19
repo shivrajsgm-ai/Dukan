@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return isSignedIn()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : '';
+    }
+
+    function isSuperAdmin() {
+      return getUserRole() == 'super_admin';
+    }
+
+    function isShopOwner(shopId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid ||
+        isSuperAdmin()
+      );
+    }
+
+    // Users can only read/update their own profile; cannot self-escalate role
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role in ['customer', 'shopkeeper']
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status;
+      allow delete: if isSuperAdmin();
+    }
+
+    // Public storefront catalog read for active shops; writes restricted to owner/admin
+    match /shops/{shopId} {
+      allow read: if resource.data.status == 'active' || isShopOwner(shopId);
+      allow create: if isSignedIn() && getUserRole() in ['shopkeeper', 'super_admin']
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      allow update: if isShopOwner(shopId);
+      allow delete: if isSuperAdmin();
+
+      match /products/{productId} {
+        allow read: if true;
+        allow write: if isShopOwner(shopId)
+          && request.resource.data.priceNpr is number
+          && request.resource.data.priceNpr > 0
+          && request.resource.data.stock is number
+          && request.resource.data.stock >= 0;
+      }
+    }
+
+    // Orders: customer sees own; shop owner sees shop orders; paymentStatus updates server-only
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isShopOwner(resource.data.shopId)
+      );
+      allow create: if isSignedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.paymentStatus in ['unpaid', 'pending']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.totalNpr is number
+        && request.resource.data.totalNpr >= 0;
+      allow update: if isShopOwner(resource.data.shopId)
+        && request.resource.data.totalNpr == resource.data.totalNpr
+        && request.resource.data.paymentStatus == resource.data.paymentStatus;
+      allow delete: if isSuperAdmin();
+    }
+
+    // Payment verification records are strictly server-written (Admin SDK / backend API)
+    match /paymentTransactions/{txId} {
+      allow read: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isShopOwner(resource.data.shopId)
+      );
+      allow write: if false;
+    }
+
+    // Feedback: public read/create validated; moderation restricted to admin/owner
+    match /feedback/{feedbackId} {
+      allow read: if true;
+      allow create: if request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 3
+        && request.resource.data.message.size() <= 600;
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // Security & audit logs: super admin read-only, server-written only
+    match /securityLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

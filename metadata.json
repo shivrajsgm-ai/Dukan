@@ -1,0 +1,6 @@
+{
+  "name": "DukaanMitra AI",
+  "description": "The intelligent growth partner for Nepal's local businesses with multilingual AI shopping, cultural marketing intelligence, QR storefronts, and verified eSewa and Khalti payments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
